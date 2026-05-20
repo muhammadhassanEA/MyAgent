@@ -11,3 +11,11 @@ dependencies = [
 
 [project.scripts]
 myagent = "main:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["main"]
+package-dir = {"" = "src"}

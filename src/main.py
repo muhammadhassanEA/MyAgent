@@ -48,6 +48,10 @@ def main() -> None:
             console.print("[red]Error:[/red] Ollama not reachable at localhost:11434")
             history.pop()
             continue
+        except requests.Timeout:
+            console.print("[red]Error:[/red] Ollama timed out (>60s)")
+            history.pop()
+            continue
         except requests.HTTPError as e:
             console.print(f"[red]Error:[/red] {e}")
             history.pop()
