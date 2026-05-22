@@ -1,11 +1,12 @@
 import requests
 from rich.console import Console
-from rich.prompt import Prompt
 from rich.markdown import Markdown
 from rich.panel import Panel
+from rich.prompt import Prompt
+
+from models import ModelNotFoundError, select_model, with_fallback
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
-MODEL = "smollm2:135m"
 SYSTEM_PROMPT = (
     "You are a concise assistant. Answer directly and briefly. "
     "No preamble, no filler, no repetition of the question."
@@ -14,19 +15,27 @@ SYSTEM_PROMPT = (
 console = Console()
 
 
-def chat(history: list[dict]) -> str:
+def _call_ollama(model: str, history: list[dict]) -> str:
     response = requests.post(
         OLLAMA_URL,
-        json={"model": MODEL, "messages": history, "stream": False},
+        json={"model": model, "messages": history, "stream": False},
         timeout=60,
     )
+    if response.status_code == 404:
+        raise ModelNotFoundError(model)
     response.raise_for_status()
-    return response.json()["message"]["content"]
+    data = response.json()
+    if "error" in data and "model" in data["error"].lower() and "not found" in data["error"].lower():
+        raise ModelNotFoundError(model)
+    return data["message"]["content"]
 
 
 def main() -> None:
-    console.print(Panel(f"[bold]MyAgent[/bold] — model: [cyan]{MODEL}[/cyan]", expand=False))
+    selected_model = select_model(console)
+    console.print(Panel(f"[bold]MyAgent[/bold] — model: [cyan]{selected_model}[/cyan]", expand=False))
+
     history: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT}]
+    active_model = selected_model
 
     while True:
         try:
@@ -43,7 +52,11 @@ def main() -> None:
 
         try:
             with console.status("[dim]thinking…[/dim]", spinner="dots"):
-                reply = chat(history)
+                reply = with_fallback(
+                    active_model,
+                    lambda m: _call_ollama(m, history),
+                    console,
+                )
         except requests.ConnectionError:
             console.print("[red]Error:[/red] Ollama not reachable at localhost:11434")
             history.pop()
