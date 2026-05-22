@@ -1,9 +1,9 @@
-cat > .gitignore << 'EOF'
 # Virtual environments
 .venv/
 env/
 ENV/
 venv/
+.venv
 
 # Python
 __pycache__/
@@ -33,6 +33,5 @@ wheels/
 *.swp
 *.swo
 
-# uv
-.venv
-EOF
+# Circular symlink (MyAgent → repo root)
+MyAgent
